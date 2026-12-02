@@ -31,6 +31,9 @@ func (s *MapperService) Process(ctx context.Context, payload model.MapperRequest
 	if err != nil {
 		return nil, err
 	}
+	if places == nil {
+		places = []model.Place{} // serialize as [] (docs: Place[]), never null
+	}
 
 	return &model.MapperResponse{
 		City:   payload.City,

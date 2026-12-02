@@ -239,31 +239,30 @@ func enrichPlacesParallel(ctx context.Context, browserCtx context.Context, links
 		close(results)
 	}()
 
+	// Collect everything first, then dedupe in link order so the result does
+	// not depend on which worker finishes first.
 	ordered := make([]*model.Place, len(links))
-	seen := make(map[string]struct{})
-
 	for res := range results {
-		if res.place == nil {
+		if res.place != nil && res.index >= 0 && res.index < len(ordered) {
+			ordered[res.index] = res.place
+		}
+	}
+
+	seen := make(map[string]struct{})
+	places := make([]model.Place, 0, len(links))
+	for _, p := range ordered {
+		if p == nil {
 			continue
 		}
-		key := res.place.ID
+		key := p.ID
 		if key == "" {
-			key = strings.ToLower(res.place.Name + "|" + res.place.Address)
+			key = strings.ToLower(p.Name + "|" + p.Address)
 		}
 		if _, ok := seen[key]; ok {
 			continue
 		}
 		seen[key] = struct{}{}
-		if res.index >= 0 && res.index < len(ordered) {
-			ordered[res.index] = res.place
-		}
-	}
-
-	places := make([]model.Place, 0, len(links))
-	for _, p := range ordered {
-		if p != nil {
-			places = append(places, *p)
-		}
+		places = append(places, *p)
 	}
 	return places
 }
@@ -582,7 +581,7 @@ func extractPlaceDetails(ctx context.Context) (*model.Place, error) {
 
 func mapRawPlace(raw map[string]any) model.Place {
 	return model.Place{
-		ID:       asString(raw["id"]),
+		ID:       normalizePlaceID(asString(raw["id"])),
 		Name:     asString(raw["name"]),
 		Phone:    asString(raw["phone"]),
 		Email:    asString(raw["email"]),
@@ -601,7 +600,7 @@ func enrichFromURL(place *model.Place, href string) {
 		if m := rePlaceIDCh.FindStringSubmatch(href); len(m) > 1 {
 			place.ID = m[1]
 		} else if m := rePlaceIDHex.FindStringSubmatch(href); len(m) > 1 {
-			place.ID = m[1]
+			place.ID = normalizePlaceID(m[1])
 		}
 	}
 	if place.Lat == 0 && place.Lng == 0 {
@@ -620,6 +619,16 @@ func enrichFromURL(place *model.Place, href string) {
 			place.Lng, _ = strconv.ParseFloat(m[2], 64)
 		}
 	}
+}
+
+// normalizePlaceID lowercases hex place IDs (0x..:0x..) so the same place
+// gets the same ID regardless of the case Google used in the URL, matching
+// placeLinkKey. ChIJ IDs are case-sensitive and are left untouched.
+func normalizePlaceID(id string) string {
+	if strings.HasPrefix(strings.ToLower(id), "0x") {
+		return strings.ToLower(id)
+	}
+	return id
 }
 
 func asString(v any) string {

@@ -95,7 +95,8 @@ Campos opcionais usam `omitempty` e podem ser omitidos quando vazios/`0`.
 | Status | Quando |
 |--------|--------|
 | `400 Bad Request` | JSON inválido, `city`/`segment` vazios, ou `limit > 100` |
-| `405 Method Not Allowed` | Método diferente de `POST` |
+| `405 Method Not Allowed` | Método diferente de `POST` (resposta inclui `Allow: POST`) |
+| `413 Request Entity Too Large` | Corpo da requisição maior que 1 MiB |
 | `502 Bad Gateway` | Falha no scraping (timeout, bloqueio, feed sem resultados, etc.) |
 
 Corpo do erro: texto plain (`text/plain`), com a mensagem da falha.

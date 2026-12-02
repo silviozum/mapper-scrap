@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
@@ -10,6 +11,9 @@ import (
 	"mapper/scraper"
 	"mapper/service"
 )
+
+// maxBodyBytes caps the request body; a valid payload is a few hundred bytes.
+const maxBodyBytes = 1 << 20
 
 type MapperHandler struct {
 	service *service.MapperService
@@ -21,12 +25,18 @@ func NewMapperHandler(svc *service.MapperService) *MapperHandler {
 
 func (h *MapperHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		http.Error(w, "failed to read body", http.StatusBadRequest)
 		return
 	}
