@@ -1,0 +1,20 @@
+# Air (hot reload) build output and scraper debug artifacts (tmp/debug/)
+tmp/
+
+# Binaries
+/mapper
+*.exe
+*.test
+*.out
+
+# Env / secrets
+.env
+.env.*
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
